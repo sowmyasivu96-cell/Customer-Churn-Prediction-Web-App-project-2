@@ -1,0 +1,125 @@
+<!--
+HTML file: churn_predictor_index.html
+Usage: Put this file in a Flask `templates/` folder and render with `render_template('churn_predictor_index.html')`.
+Flask endpoints used by the JavaScript below:
+ - POST /predict_api  --> expects JSON response: { "prob": 0.23, "pred": 0 }
+Alternatively the form will work with a classic POST to /predict (no JS) if you prefer server-rendered response.
+-->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Telecom Churn Predictor</title>
+  <!-- Bootstrap CDN for quick styling -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background: linear-gradient(180deg, #f7fafc, #eef2f7); }
+    .card { border-radius: 12px; box-shadow: 0 8px 24px rgba(20,20,50,0.06); }
+    .result-badge { font-size: 0.95rem; }
+  </style>
+</head>
+<body>
+  <div class="container py-5">
+    <div class="row justify-content-center">
+      <div class="col-lg-7">
+        <div class="card p-4">
+          <h3 class="mb-3">Telecom Customer Churn Predictor</h3>
+          <p class="text-muted">Enter customer details and get a churn probability from the trained model.</p>
+
+          <!-- Classic form fallback posts to /predict for server-rendered response -->
+          <form id="churn-form" action="/predict" method="post">
+            <div class="row gy-2">
+              <div class="col-md-4">
+                <label for="age" class="form-label">Age</label>
+                <input id="age" name="age" type="number" min="0" required class="form-control" placeholder="e.g. 34">
+              </div>
+
+              <div class="col-md-4">
+                <label for="plan" class="form-label">Plan</label>
+                <select id="plan" name="plan" class="form-select" required>
+                  <option value="Basic">Basic</option>
+                  <option value="Plus">Plus</option>
+                  <option value="Premium">Premium</option>
+                </select>
+              </div>
+
+              <div class="col-md-4">
+                <label for="monthly_charges" class="form-label">Monthly Charges</label>
+                <input id="monthly_charges" name="monthly_charges" type="number" step="0.01" required class="form-control" placeholder="e.g. 49.99">
+              </div>
+
+              <div class="col-md-6">
+                <label for="usage_minutes" class="form-label">Usage Minutes</label>
+                <input id="usage_minutes" name="usage_minutes" type="number" step="1" required class="form-control" placeholder="e.g. 620">
+              </div>
+
+              <div class="col-md-6">
+                <label for="data_usage_gb" class="form-label">Data Usage (GB)</label>
+                <input id="data_usage_gb" name="data_usage_gb" type="number" step="0.01" required class="form-control" placeholder="e.g. 4.5">
+              </div>
+
+            </div>
+
+            <div class="d-flex gap-2 mt-4">
+              <button id="submit-btn" type="submit" class="btn btn-primary">Predict (server)</button>
+              <button id="ajax-btn" type="button" class="btn btn-outline-primary">Predict (AJAX)</button>
+              <button id="reset-btn" type="reset" class="btn btn-light">Reset</button>
+            </div>
+          </form>
+
+          <!-- Result card (filled by JS) -->
+          <div id="result" class="mt-4" style="display:none;">
+            <div class="alert alert-light card p-3">
+              <h5 class="mb-2">Prediction</h5>
+              <p class="mb-1">Churn probability: <span id="prob-text" class="fw-semibold"></span></p>
+              <p class="mb-0">Predicted churn: <span id="pred-text" class="fw-bold"></span></p>
+            </div>
+          </div>
+
+          <hr>
+          <small class="text-muted">Tip: the AJAX button calls <code>/predict_api</code> and expects a JSON response <code>{"prob": 0.23, "pred": 0}</code>. The form action posts to <code>/predict</code> for a server-rendered result.</small>
+        </div>
+
+        <div class="text-center mt-3 text-muted small">Made with Python, Flask, and scikit-learn</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // AJAX flow: collect form values and POST JSON to /predict_api
+    document.getElementById('ajax-btn').addEventListener('click', async function () {
+      const btn = this;
+      btn.disabled = true;
+      btn.textContent = 'Predicting...';
+      const form = document.getElementById('churn-form');
+      const formData = new FormData(form);
+      const payload = {};
+      for (const [k,v] of formData.entries()) payload[k] = v;
+
+      try {
+        const resp = await fetch('/predict_api', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (!resp.ok) throw new Error(`Server error: ${resp.status}`);
+        const data = await resp.json();
+        // Show result
+        document.getElementById('prob-text').textContent = (data.prob*100).toFixed(2) + '%';
+        document.getElementById('pred-text').textContent = data.pred === 1 ? 'Yes' : 'No';
+        document.getElementById('result').style.display = 'block';
+      } catch (err) {
+        alert('Prediction failed: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Predict (AJAX)';
+      }
+    });
+  </script>
+
+  <!-- Bootstrap JS (optional) -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
